@@ -191,18 +191,35 @@ def _ilk(kalip: str, metin: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _kisalt_uzun(parca: str) -> str:
+    """Tırnak içindeki çok uzun metinleri kısaltır (log okunabilir kalsın)."""
+    def kisalt(m):
+        ic = m.group(2)
+        return f"{m.group(1)}{ic[:60]}…[{len(ic)} krk]…{ic[-20:]}{m.group(1)}"
+    return re.sub(r"""(["'])((?:(?!\1)[^\n]){120,}?)\1""", kisalt, parca)
+
+
 def ornek_logla(slug: str, url: str, durum: str, metin: str) -> None:
-    """İlk birkaç başarısız oynatıcı sayfası için kısa teşhis özeti yazar."""
+    """İlk birkaç başarısız oynatıcı sayfası için teşhis özeti yazar."""
     global _ornek_sayac
     with _kilit:
-        if _ornek_sayac >= 3:
+        if _ornek_sayac >= 2:
             return
         _ornek_sayac += 1
     ipuclari = [k for k in ("av(", "m3u8", ".mp4", '"file"', "eval(", "atob(", "jwplayer",
                             "Just a moment") if k in metin]
-    ozet = re.sub(r"\s+", " ", metin[:250])
-    logging.warning(f"TEŞHİS {slug}: oynatıcı={url} durum={durum} uzunluk={len(metin)} "
-                    f"ipuçları={ipuclari} başı={ozet!r}")
+    logging.warning(f"TEŞHİS {slug}: oynatıcı={url} durum={durum} "
+                    f"uzunluk={len(metin)} ipuçları={ipuclari}")
+    i = metin.find("setup(")
+    if i < 0:
+        i = metin.find("jwplayer(")
+    if i >= 0:
+        parca = _kisalt_uzun(metin[max(0, i - 200): i + 1800])
+        logging.warning(f"TEŞHİS-SETUP {slug}: {re.sub(chr(10) + '+', ' ', parca)}")
+    for n, sc in enumerate(re.findall(r"<script[^>]*>(.*?)</script>", metin, re.S)[:8]):
+        sc = _kisalt_uzun(re.sub(r"\s+", " ", sc))
+        if sc.strip():
+            logging.warning(f"TEŞHİS-SCRIPT {slug} #{n}: {sc[:400]}")
 
 
 def scx_coz(kodlu: str) -> str | None:
@@ -257,15 +274,46 @@ def api_oynatici(metin: str) -> str | None:
     return html if html.startswith(("http", "//")) else None
 
 
+def _kacis_coz(s: str) -> str:
+    s = re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), s)
+    s = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), s)
+    return s.replace("\\/", "/")
+
+
 def video_bul(iframe_page: str) -> str | None:
     """Oynatıcı sayfasından video adresini çıkarır."""
-    kodlu = _ilk(r"\"file\"\s*:\s*av\(['\"]([^'\"]+)['\"]\)", iframe_page) or _ilk(
-        r"\bav\(['\"]([^'\"]+)['\"]\)", iframe_page
+    sayfa = _kacis_coz(iframe_page)
+
+    # 1) eski biçim: "file": av('...')
+    kodlu = _ilk(r"\"file\"\s*:\s*av\(['\"]([^'\"]+)['\"]\)", sayfa) or _ilk(
+        r"\bav\(['\"]([^'\"]+)['\"]\)", sayfa
     )
     if kodlu:
-        return decode_link(kodlu)
-    duz = re.search(r"""["'](https?://[^"'<>\\\s]+?\.(?:m3u8|mp4)(?:\?[^"'<>\\\s]*)?)["']""",
-                    iframe_page.replace("\\/", "/"))
+        video = decode_link(kodlu)
+        if video:
+            return video
+
+    # 2) atob("...") içinde adres
+    for m in re.finditer(r"""atob\(\s*['"]([A-Za-z0-9+/=_-]{16,})['"]\s*\)""", sayfa):
+        try:
+            s = m.group(1).replace("-", "+").replace("_", "/")
+            s += "=" * (-len(s) % 4)
+            cozum = base64.b64decode(s).decode("utf-8", errors="ignore")
+            if cozum.startswith("http"):
+                return cozum
+        except Exception:
+            pass
+
+    # 3) JW Player: file: "https://..."  (altyazı/resim/js dosyalarını atla)
+    for m in re.finditer(r"""["']?file["']?\s*:\s*["']([^"']+)["']""", sayfa):
+        u = m.group(1).strip()
+        if u.startswith(("http", "//")) and not re.search(
+            r"\.(?:vtt|srt|jpg|jpeg|png|webp|gif|js|css)(?:\?|$)", u, re.I
+        ):
+            return "https:" + u if u.startswith("//") else u
+
+    # 4) düz .m3u8 / .mp4 adresi
+    duz = re.search(r"""["'](https?://[^"'<>\\\s]+?\.(?:m3u8|mp4)(?:\?[^"'<>\\\s]*)?)["']""", sayfa)
     return duz.group(1) if duz else None
 
 

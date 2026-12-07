@@ -39,6 +39,15 @@ headers = {
     "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
+# Oynatıcı (iframe) isteklerinde tarayıcının gönderdiği başlıklar
+OYNATICI_BASLIKLARI = {
+    "Origin": BASE,
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "iframe",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "cross-site",
+}
+
 _yerel = threading.local()
 nedenler: Counter = Counter()
 _kilit = threading.Lock()
@@ -51,6 +60,7 @@ def neden(metin: str) -> None:
 
 
 def oturum() -> requests.Session:
+    """İş parçacığı başına bir oturum: sunucunun verdiği çerezler saklanır."""
     if not hasattr(_yerel, "s"):
         s = requests.Session()
         s.headers.update(headers)
@@ -59,9 +69,11 @@ def oturum() -> requests.Session:
 
 
 def al(url: str, referer: str | None = None, max_retries: int = 4,
-       sessiz: bool = False) -> requests.Response | None:
+       sessiz: bool = False, ekstra: dict | None = None) -> requests.Response | None:
     """GET + yeniden deneme. 404'te tekrar denemez."""
     h = {"Referer": referer} if referer else {}
+    if ekstra:
+        h.update(ekstra)
     son = "bilinmiyor"
     for n in range(max_retries):
         try:
@@ -263,7 +275,7 @@ def oynatici_dene(slug: str, aday: str):
     if aday.startswith("//"):
         aday = "https:" + aday
     url = urljoin(BASE + "/", aday)
-    ir = al(url, referer=BASE + "/", sessiz=True)
+    ir = al(url, referer=BASE + "/", sessiz=True, ekstra=OYNATICI_BASLIKLARI)
     if ir is None:
         return None, []
     video = video_bul(ir.text)

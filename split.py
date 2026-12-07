@@ -6,7 +6,7 @@ tvdiziler.tv -> tvdiziler.m3u
   * Tek "Yeni Bölümler" grubu
   * Yalnızca son içerikler (ana sayfa + 1 AJAX sayfası, en fazla MAX_BOLUM)
   * YouTube kayıtları atlanır (IPTV uygulamalarında çalışmaz)
-  * Akış gerçekten açılıyor mu diye kontrol edilir
+  * Akış, uygulamanın göreceği gibi (Referer olmadan) açılıyor mu diye kontrol edilir
   * Hata olursa eski dosya bozulmaz, iş "failed" olur
 """
 
@@ -343,9 +343,15 @@ def ham_video_bul(s: requests.Session, slug: str) -> str | None:
 
 
 def akis_calisiyor(s: requests.Session, url: str) -> bool:
-    """Akış gerçekten açılıyor mu? m3u8 -> #EXTM3U ile başlamalı, mp4 -> 200/206."""
+    """Akış, uygulamanın göreceği gibi (Referer olmadan) açılıyor mu?
+    m3u8 -> #EXTM3U ile başlamalı, mp4 -> 200/206."""
     try:
-        with s.get(url, timeout=20, stream=True, headers={"Range": "bytes=0-1023"}) as r:
+        with requests.get(
+            url,
+            timeout=20,
+            stream=True,
+            headers={"User-Agent": UA},
+        ) as r:
             if r.status_code not in (200, 206):
                 return False
             if ".m3u8" in url.lower():

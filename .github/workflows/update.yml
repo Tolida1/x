@@ -2,7 +2,7 @@ name: tvdiziler guncelle
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # her 30 dakikada
+    - cron: "0 22,9,19 * * *"   # TR saatiyle 01:00, 12:00, 22:00
   workflow_dispatch:
 
 permissions:

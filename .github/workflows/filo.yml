@@ -2,7 +2,7 @@ name: filo guncelle
 
 on:
   schedule:
-    - cron: "0 0 * * *"   # her gün TR saatiyle 03:00
+    - cron: "17 0 * * 1"   # haftada 1: pazartesi TR saatiyle 03:17
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:

@@ -27,9 +27,11 @@ BASE = "https://www.fullhdfilmizlesene.now"
 OUTPUT_FILE = "yelon.m3u"
 MIN_KAYIT = 10  # bundan az kayıt çıkarsa eski dosya korunur
 
+# Tüm filmleri içeren tek liste (48 kaynağın birleşimiyle aynı sayıda film verdi)
+TAM_KAYNAK = "/filmizle/imdb-puani-yuksek-filmler"
 # Keşif başarısız olursa kullanılacak yedek kaynak
 YEDEK_KAYNAKLAR = ["/yil/2026-filmleri-izle"]
-# Keşfedilen adreslerden hangi kalıplar taransın
+# Keşfedilen adreslerden hangi kalıplar taransın (--hepsi için)
 KAYNAK_KALIBI = re.compile(r"/(?:filmizle|yil)/[^/]+")
 
 headers = {
@@ -389,18 +391,29 @@ def process_film(meta: dict) -> tuple[str, str] | None:
         logging.error(f"{slug} işlenirken hata: {e}")
     with _kilit:
         _islenen += 1
-        if _islenen % 100 == 0:
+        if _islenen % 500 == 0:
             logging.info(f"İlerleme: {_islenen} film işlendi.")
     return sonuc
 
 
-def build_m3u(max_sayfa=0, limit=0, output_file=OUTPUT_FILE, max_workers=4,
-              kaynaklar=None) -> int:
-    kaynaklar = kaynaklar or kaynak_kesfet()
+def build_m3u(max_sayfa=0, limit=0, output_file=OUTPUT_FILE, max_workers=6,
+              kaynaklar=None, hepsi=False) -> int:
+    kullanici_kaynagi = bool(kaynaklar)
+    if not kaynaklar:
+        kaynaklar = kaynak_kesfet() if hepsi else [TAM_KAYNAK]
+
     filmler: dict[str, dict] = {}
     for yol in kaynaklar:
         for meta in kaynak_tara(yol, max_sayfa):
             filmler.setdefault(meta["slug"], meta)
+
+    # Tam liste beklenenden küçükse (site değişmiş olabilir) tüm kaynaklara geç
+    if not hepsi and not kullanici_kaynagi and not max_sayfa and len(filmler) < 1000:
+        logging.warning("Tam liste beklenenden küçük, tüm kaynaklar taranıyor...")
+        for yol in kaynak_kesfet():
+            for meta in kaynak_tara(yol, max_sayfa):
+                filmler.setdefault(meta["slug"], meta)
+
     liste = list(filmler.values())
     logging.info(f"Toplam {len(liste)} benzersiz film bulundu.")
     if limit:
@@ -444,9 +457,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--pages", type=int, default=0, help="kaynak başına en fazla sayfa (0 = hepsi)")
     ap.add_argument("--limit", type=int, default=0, help="test için en fazla N film")
-    ap.add_argument("--workers", type=int, default=4, help="paralel iş sayısı")
+    ap.add_argument("--workers", type=int, default=6, help="paralel iş sayısı")
+    ap.add_argument("--hepsi", action="store_true", help="48 kaynağın hepsini tara (yavaş)")
     ap.add_argument("--kaynak", action="append",
                     help='liste adresi, tekrarlanabilir. Örn: --kaynak /filmizle/korku-filmleri')
     a = ap.parse_args()
     sys.exit(build_m3u(max_sayfa=a.pages, limit=a.limit, max_workers=a.workers,
-                       kaynaklar=a.kaynak))
+                       kaynaklar=a.kaynak, hepsi=a.hepsi))

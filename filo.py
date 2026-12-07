@@ -25,18 +25,8 @@ BASE = "https://www.fullhdfilmizlesene.now"
 OUTPUT_FILE = "yelon.m3u"
 MIN_KAYIT = 10  # bundan az kayıt çıkarsa eski dosya korunur
 
-# Liste sayfası adres adayları ({n} = sayfa numarası). İlk çalışan seçilir.
-LISTE_SABLONLARI = [
-    "/yeni-filmler/{n}/",
-    "/yeni-filmler/page/{n}/",
-    "/yeni-filmler/sayfa/{n}/",
-    "/yeni-filmler/?page={n}",
-    "/filmler/page/{n}/",
-    "/film/page/{n}/",
-    "/page/{n}/",
-    "/?page={n}",
-]
-AKTIF_SABLON: str | None = None
+# Taranacak liste sayfaları (1. sayfa adresi). 2. sayfa: <adres>/2
+KAYNAKLAR = ["/yil/2026-filmleri-izle"]
 
 headers = {
     "User-Agent": (
@@ -50,6 +40,7 @@ headers = {
 _yerel = threading.local()
 nedenler: Counter = Counter()
 _kilit = threading.Lock()
+_ornek_sayac = 0
 
 
 def neden(metin: str) -> None:
@@ -81,7 +72,7 @@ def al(url: str, referer: str | None = None, max_retries: int = 4,
                 return r
             son = f"HTTP {r.status_code}" + (" (Cloudflare doğrulaması)" if cloudflare else "")
             if r.status_code == 404 and not cloudflare:
-                break  # yok, tekrar denemenin anlamı yok
+                break
         sleep(1.5 * (n + 1))
     neden(son)
     if not sessiz:
@@ -112,118 +103,170 @@ def decode_link(encoded):
         return None
 
 
-def _slug_topla(html: str) -> list[str]:
+# ---------------------------------------------------------------- liste sayfaları
+
+def sayfa_url(yol: str, n: int) -> str:
+    return BASE + yol if n == 1 else f"{BASE}{yol}/{n}"
+
+
+def liste_oku(html: str) -> list[dict]:
+    """Liste sayfasındaki film kartlarını okur."""
     soup = BeautifulSoup(html, "html.parser")
-    slugs: dict[str, None] = {}
-    for link in soup.find_all("a", href=True):
-        m = re.search(r"/film/([^/?#]+)", link["href"])
+    sonuc = []
+    for li in soup.select("ul.list li.film"):
+        a = li.select_one("a.tt[href]") or li.find("a", href=True)
+        if not a:
+            continue
+        m = re.search(r"/film/([^/?#]+)", a["href"])
+        if not m:
+            continue
+        ad = li.select_one(".film-title")
+        en = li.select_one(".kt")
+        tur = li.select_one(".ktt")
+        img = li.find("img")
+        tur_metin = tur.get_text(" ", strip=True) if tur else ""
+        sonuc.append({
+            "slug": m.group(1),
+            "tr": ad.get_text(" ", strip=True) if ad else m.group(1).replace("-", " ").title(),
+            "en": en.get_text(" ", strip=True) if en else None,
+            "genre": (tur_metin.split(",")[0].strip() if tur_metin else "Bilinmeyen Tür"),
+            "poster": img.get("src") if img else None,
+        })
+    return sonuc
+
+
+def son_sayfa_bul(html: str) -> int:
+    soup = BeautifulSoup(html, "html.parser")
+    en_buyuk = 1
+    for a in soup.select(".sayfalama a"):
+        m = re.search(r"(\d+)\s*$", a.get("aria-label", "")) or re.fullmatch(
+            r"\d+", a.get_text(strip=True)
+        )
         if m:
-            slugs[m.group(1)] = None
-    return list(slugs)
+            en_buyuk = max(en_buyuk, int(m.group(1) if m.groups() else m.group(0)))
+    return en_buyuk
 
 
-def liste_sablonu_bul(manuel: str | None = None) -> str | None:
-    """Çalışan liste adresi biçimini bulur (2. sayfayı dener)."""
-    adaylar = [manuel] if manuel else LISTE_SABLONLARI
-    for sablon in adaylar:
-        r = al(BASE + sablon.format(n=2), sessiz=True)
-        if r is not None and _slug_topla(r.text):
-            logging.info(f"Liste adresi bulundu: {sablon}")
-            return sablon
-        logging.info(f"Liste adresi çalışmadı: {sablon}")
-    return None
-
-
-def get_film_slugs_from_page(page_num):
-    """Belirtilen sayfadan film slug'larını toplar (sıra korunur)."""
-    r = al(BASE + AKTIF_SABLON.format(n=page_num), sessiz=True)
-    if r is None and page_num == 1:
-        r = al(BASE + "/", sessiz=True)  # 1. sayfa ana sayfa olabilir
+def kaynak_tara(yol: str, max_sayfa: int) -> list[dict]:
+    r = al(sayfa_url(yol, 1))
     if r is None:
         return []
-    slugs = _slug_topla(r.text)
-    logging.info(f"Sayfa {page_num}: {len(slugs)} slug bulundu.")
-    return slugs
+    ilk = liste_oku(r.text)
+    son = son_sayfa_bul(r.text)
+    if max_sayfa:
+        son = min(son, max_sayfa)
+    logging.info(f"{yol}: {son} sayfa taranacak (1. sayfa: {len(ilk)} film).")
 
+    def sayfa_cek(n: int) -> list[dict]:
+        rr = al(sayfa_url(yol, n), sessiz=True)
+        kayitlar = liste_oku(rr.text) if rr is not None else []
+        logging.info(f"Sayfa {n}: {len(kayitlar)} film.")
+        return kayitlar
+
+    sonuc = list(ilk)
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        for kayitlar in ex.map(sayfa_cek, range(2, son + 1)):
+            sonuc.extend(kayitlar)
+    return sonuc
+
+
+# ---------------------------------------------------------------- film sayfası / video
 
 def _ilk(kalip: str, metin: str) -> str | None:
     m = re.search(kalip, metin)
     return m.group(1) if m else None
 
 
-def get_video_and_subtitles(slug):
-    """Film slug'ından video, altyazı, poster, tür ve başlık bilgilerini çeker."""
-    film_url = f"{BASE}/film/{slug}/"
-    tr_title = slug.replace("-", " ").title()
-    en_title = None
-    genre = "Bilinmeyen Tür"
-    poster_url = None
+def ornek_logla(slug: str, url: str, durum: str, metin: str) -> None:
+    """İlk birkaç başarısız iframe için kısa teşhis özeti yazar."""
+    global _ornek_sayac
+    with _kilit:
+        if _ornek_sayac >= 3:
+            return
+        _ornek_sayac += 1
+    ipuclari = [k for k in ("av(", "m3u8", ".mp4", '"file"', "eval(", "atob(", "jwplayer",
+                            "Just a moment") if k in metin]
+    ozet = re.sub(r"\s+", " ", metin[:250])
+    logging.warning(f"TEŞHİS {slug}: iframe={url} durum={durum} uzunluk={len(metin)} "
+                    f"ipuçları={ipuclari} başı={ozet!r}")
 
-    r = al(film_url)
+
+def video_bul(iframe_page: str) -> str | None:
+    """Oynatıcı sayfasından video adresini çıkarır."""
+    kodlu = _ilk(r"\"file\"\s*:\s*av\(['\"]([^'\"]+)['\"]\)", iframe_page) or _ilk(
+        r"\bav\(['\"]([^'\"]+)['\"]\)", iframe_page
+    )
+    if kodlu:
+        return decode_link(kodlu)
+    duz = re.search(r"""["'](https?://[^"'<>\\\s]+?\.(?:m3u8|mp4)(?:\?[^"'<>\\\s]*)?)["']""",
+                    iframe_page.replace("\\/", "/"))
+    return duz.group(1) if duz else None
+
+
+def get_video_and_subtitles(slug: str, meta: dict):
+    film_url = f"{BASE}/film/{slug}/"
+    tr_title = meta["tr"]
+    en_title = meta.get("en")
+    genre = meta.get("genre") or "Bilinmeyen Tür"
+    poster_url = meta.get("poster")
+
+    r = al(film_url, referer=BASE + "/")
     if r is None:
-        return None, [], None, genre, tr_title, en_title
+        return None, [], poster_url, genre, tr_title, en_title
     film_page = r.text
     soup = BeautifulSoup(film_page, "html.parser")
 
-    h1_tag = soup.find("h1")
-    h2_tag = soup.find("h2")
-    if h1_tag and h1_tag.find("a"):
-        tr_title = h1_tag.find("a").text.strip() or tr_title
-    en_title = h2_tag.text.strip() if h2_tag else None
-
-    for dt in soup.find_all("span", class_="dt"):
-        if dt.text.strip() == "Tür":
-            dd = dt.find_next_sibling("div", class_="dd")
-            if dd and dd.find("a"):
-                genre = dd.find("a").text.strip()
-                break
-
     vid = _ilk(r"vidid\s*=\s*['\"]([^'\"]+)['\"]", film_page)
-    poster_url = _ilk(r"vidimg\s*=\s*['\"]([^'\"]+)['\"]", film_page)
-    if not vid:
-        neden("vidid yok (sayfa yapısı değişmiş olabilir)")
-        logging.warning(
-            f"{slug}: vidid bulunamadı (sayfa başlığı: "
-            f"{soup.title.text.strip()[:60] if soup.title else '-'})."
-        )
+    poster_url = _ilk(r"vidimg\s*=\s*['\"]([^'\"]+)['\"]", film_page) or poster_url
+
+    iframe_url = None
+    if vid:  # eski yol: player/api.php
+        api_url = f"{BASE}/player/api.php?id={vid}&type=t&name=atom&get=video&format=json"
+        ar = al(api_url, referer=film_url)
+        if ar is not None:
+            hm = re.search(r'"html":"(.*?)"', ar.text.replace("\\", ""))
+            if hm:
+                iframe_url = hm.group(1)
+    if not iframe_url:  # yeni yol: sayfadaki iframe / rapidvid adresi
+        f = soup.find("iframe", src=True) or soup.find("iframe", attrs={"data-src": True})
+        if f:
+            iframe_url = f.get("src") or f.get("data-src")
+        if not iframe_url:
+            iframe_url = _ilk(r"""(https?:)?(//[^"'\s<>]*rapidvid[^"'\s<>]*)""", film_page)
+            m = re.search(r"""(?:https?:)?//[^"'\s<>]*rapidvid[^"'\s<>]*""", film_page)
+            iframe_url = m.group(0) if m else None
+    if not iframe_url:
+        neden("film sayfasında oynatıcı/iframe bulunamadı")
+        logging.warning(f"{slug}: oynatıcı bulunamadı.")
         return None, [], poster_url, genre, tr_title, en_title
 
-    api_url = f"{BASE}/player/api.php?id={vid}&type=t&name=atom&get=video&format=json"
-    ar = al(api_url, referer=film_url)
-    if ar is None:
-        return None, [], poster_url, genre, tr_title, en_title
-    html_match = re.search(r'"html":"(.*?)"', ar.text.replace("\\", ""))
-    if not html_match:
-        neden("API html yok")
-        logging.warning(f"{slug}: API HTML bulunamadı.")
-        return None, [], poster_url, genre, tr_title, en_title
-
-    iframe_url = html_match.group(1)
+    iframe_url = iframe_url.replace("\\/", "/")
     if iframe_url.startswith("//"):
         iframe_url = "https:" + iframe_url
     iframe_url = urljoin(BASE + "/", iframe_url)
 
-    ir = al(iframe_url, referer=film_url)
+    ir = al(iframe_url, referer=BASE + "/")
     if ir is None:
         return None, [], poster_url, genre, tr_title, en_title
     iframe_page = ir.text
 
-    kodlu = _ilk(r"\"file\"\s*:\s*av\(['\"]([^'\"]+)['\"]\)", iframe_page) or _ilk(
-        r"\bav\(['\"]([^'\"]+)['\"]\)", iframe_page
-    )
-    video_url = decode_link(kodlu) if kodlu else None
+    video_url = video_bul(iframe_page)
     if not video_url:
-        neden("iframe'de video kodu yok")
+        neden("oynatıcı sayfasında video adresi yok")
+        ornek_logla(slug, iframe_url, str(ir.status_code), iframe_page)
 
-    tracks = re.findall(
-        r'<track[^>]+src=[\'"]([^\'"]+)[\'"][^>]*label=[\'"]([^\'"]+)[\'"]',
-        iframe_page,
-    )
+    tracks = [
+        (urljoin(iframe_url, s), label)
+        for s, label in re.findall(
+            r'<track[^>]+src=[\'"]([^\'"]+)[\'"][^>]*label=[\'"]([^\'"]+)[\'"]', iframe_page
+        )
+    ]
     return video_url, tracks, poster_url, genre, tr_title, en_title
 
 
+# ---------------------------------------------------------------- M3U
+
 def _q(metin: str) -> str:
-    """Öznitelik içinde çift tırnak sorun çıkarmasın."""
     return (metin or "").replace('"', "'")
 
 
@@ -240,44 +283,34 @@ def build_entry(slug, video_url, subtitles, poster_url, genre, tr_title, en_titl
     return satir + video_url + "\n"
 
 
-def process_slug(slug: str) -> str | None:
+def process_film(meta: dict) -> str | None:
+    slug = meta["slug"]
     try:
-        video_url, subtitles, poster_url, genre, tr_title, en_title = get_video_and_subtitles(slug)
+        video_url, subtitles, poster_url, genre, tr_title, en_title = get_video_and_subtitles(slug, meta)
         if not video_url:
             logging.warning(f"{slug} çözümlenemedi ⚠️")
             return None
-        giris = build_entry(slug, video_url, subtitles, poster_url, genre, tr_title, en_title)
         logging.info(f"{tr_title} eklendi ✅")
-        return giris
+        return build_entry(slug, video_url, subtitles, poster_url, genre, tr_title, en_title)
     except Exception as e:
         neden(f"beklenmeyen hata: {e.__class__.__name__}")
         logging.error(f"{slug} işlenirken hata: {e}")
         return None
 
 
-def build_m3u(pages=5, output_file=OUTPUT_FILE, max_workers=3, liste=None) -> int:
-    global AKTIF_SABLON
-    AKTIF_SABLON = liste_sablonu_bul(liste)
-    if not AKTIF_SABLON:
-        logging.error(
-            "Çalışan liste sayfası adresi bulunamadı. Sitede 2. sayfaya geçip "
-            "adres çubuğundaki adresi --liste ile verin. "
-            f"Mevcut {output_file} KORUNDU."
-        )
-        return 1
-
-    with ThreadPoolExecutor(max_workers=3) as page_executor:
-        page_results = list(page_executor.map(get_film_slugs_from_page, range(1, pages + 1)))
-
-    tum: dict[str, None] = {}
-    for slugs in page_results:
-        for sl in slugs:
-            tum[sl] = None
-    all_slugs = list(tum)
-    logging.info(f"Toplam {len(all_slugs)} benzersiz film.")
+def build_m3u(max_sayfa=0, limit=0, output_file=OUTPUT_FILE, max_workers=3,
+              kaynaklar=None) -> int:
+    filmler: dict[str, dict] = {}
+    for yol in (kaynaklar or KAYNAKLAR):
+        for meta in kaynak_tara(yol, max_sayfa):
+            filmler.setdefault(meta["slug"], meta)
+    liste = list(filmler.values())
+    if limit:
+        liste = liste[:limit]
+    logging.info(f"Toplam {len(liste)} benzersiz film işlenecek.")
 
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        sonuclar = list(ex.map(process_slug, all_slugs))  # sıra korunur
+        sonuclar = list(ex.map(process_film, liste))  # sıra korunur
 
     girisler = [g for g in sonuclar if g]
     logging.info(f"Başarılı: {len(girisler)}  Atlanan: {len(sonuclar) - len(girisler)}")
@@ -286,11 +319,14 @@ def build_m3u(pages=5, output_file=OUTPUT_FILE, max_workers=3, liste=None) -> in
         for n, c in nedenler.most_common():
             logging.info(f"  {c:5d} x {n}")
 
-    if len(girisler) < MIN_KAYIT:
+    if len(girisler) < MIN_KAYIT and not limit:
         logging.error(
             f"Sadece {len(girisler)} kayıt bulundu (eşik {MIN_KAYIT}). "
             f"Mevcut {output_file} KORUNDU."
         )
+        return 1
+    if not girisler:
+        logging.error("Hiç kayıt yok, dosya yazılmadı.")
         return 1
 
     gecici = output_file + ".tmp"
@@ -304,9 +340,11 @@ def build_m3u(pages=5, output_file=OUTPUT_FILE, max_workers=3, liste=None) -> in
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pages", type=int, default=100, help="kaç sayfa taransın")
+    ap.add_argument("--pages", type=int, default=0, help="kaynak başına en fazla sayfa (0 = hepsi)")
+    ap.add_argument("--limit", type=int, default=0, help="test için en fazla N film")
     ap.add_argument("--workers", type=int, default=3, help="paralel iş sayısı")
-    ap.add_argument("--liste", default=None,
-                    help='liste sayfası biçimi, örn: "/yeni-filmler/page/{n}/"')
+    ap.add_argument("--kaynak", action="append",
+                    help='liste adresi, tekrarlanabilir. Örn: --kaynak /yil/2025-filmler-izle')
     a = ap.parse_args()
-    sys.exit(build_m3u(pages=a.pages, max_workers=a.workers, liste=a.liste))
+    sys.exit(build_m3u(max_sayfa=a.pages, limit=a.limit, max_workers=a.workers,
+                       kaynaklar=a.kaynak))

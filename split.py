@@ -2,10 +2,11 @@
 """
 tvdiziler.tv -> tvdiziler.m3u
 
-Neden bu sürüm?
   * Bölüm numarası korunur  -> "Taşacak Bu Deniz 40. Bölüm"
-  * Tek bir "Yeni Bölümler" grubu -> player'ın "Yeni Bölümler" sekmesi dolar
-  * Ana sayfa + AJAX arşivi  -> yeni diziler 36'lık pencereden kaçmaz
+  * Tek "Yeni Bölümler" grubu
+  * Yalnızca son içerikler (ana sayfa + 1 AJAX sayfası, en fazla MAX_BOLUM)
+  * YouTube kayıtları atlanır (IPTV uygulamalarında çalışmaz)
+  * Akış gerçekten açılıyor mu diye kontrol edilir
   * Hata olursa eski dosya bozulmaz, iş "failed" olur
 """
 
@@ -27,15 +28,16 @@ from urllib3.util.retry import Retry
 
 BASE = "https://tvdiziler.tv"
 PLAYLIST = "tvdiziler.m3u"
-# True  -> "Yeni Bölümler | Dizi Adı" (dizi bazlı grup)
-# False -> tek "Yeni Bölümler" grubu (player'ın "Yeni Bölümler" sekmesi dolar)
-GRUP_PER_DIZI = True
+# True  -> "Yeni Bölümler | Dizi Adı"
+# False -> tek "Yeni Bölümler" grubu
+GRUP_PER_DIZI = False
 GRUP_ADI = "Yeni Bölümler"
 
-# 1 AJAX sayfası = 36 bölüm. 3 sayfa ~ son 108 bölüm.
-SAYFA_SAYISI = 3
+# Son içerikler yeterli: 1 AJAX sayfası (36 bölüm) + ana sayfa
+SAYFA_SAYISI = 1
+MAX_BOLUM = 40      # playlist'e en fazla bu kadar bölüm yazılır
 # Kaçtan az kayıt bulunursa dosya yazılmasın (site değişti/engelledi sinyali)
-MIN_KAYIT = 5
+MIN_KAYIT = 3
 ISTEK_ARASI = 0.35  # saniye, siteyi yormamak için
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -275,7 +277,7 @@ def youtube_id_bul(metin: str) -> str | None:
 
 
 def ham_video_bul(s: requests.Session, slug: str) -> str | None:
-    """Detay sayfası -> player (/vid/ply/...) -> m3u8/mp4"""
+    """Detay sayfası -> player (/vid/ply/...) -> m3u8/mp4 (YouTube atlanır)"""
     try:
         r = s.get(f"{BASE}/{slug}", timeout=25)
         if r.status_code != 200:
@@ -286,12 +288,7 @@ def ham_video_bul(s: requests.Session, slug: str) -> str | None:
         oynaticilar = re.findall(
             r'data-hhs="([^"]+)"[^>]*?title="([^"]*)"', html
         ) or [(m, "") for m in re.findall(r'data-hhs="([^"]+)"', html)]
-
-        # YouTube embed doğrudan detay sayfasında olabilir
-        yt_detail = youtube_id_bul(html)
         if not oynaticilar:
-            if yt_detail:
-                return "https://www.youtube.com/watch?v=" + yt_detail
             return None
 
         secili = None
@@ -307,10 +304,8 @@ def ham_video_bul(s: requests.Session, slug: str) -> str | None:
         if not secili:
             secili = oynaticilar[0][0]
 
-        # data-hhs doğrudan YouTube linki olabilir
-        yt_secili = youtube_id_bul(secili)
-        if yt_secili:
-            return "https://www.youtube.com/watch?v=" + yt_secili
+        if youtube_id_bul(secili):
+            return None  # IPTV uygulamalarında çalışmaz
 
         if secili.startswith("//"):
             player_url = "https:" + secili
@@ -326,10 +321,8 @@ def ham_video_bul(s: requests.Session, slug: str) -> str | None:
             return None
         player_html = pr.text
 
-        # YouTube embed (eski bölümler vb.)
-        yt = youtube_id_bul(player_html)
-        if yt:
-            return "https://www.youtube.com/watch?v=" + yt
+        if youtube_id_bul(player_html) and not re.search(r"\.(m3u8|mp4)", player_html):
+            return None
 
         kalip = (
             r"""sources\s*:\s*\[\s*\{\s*file\s*:\s*["']([^"']+)["']""",
@@ -342,11 +335,25 @@ def ham_video_bul(s: requests.Session, slug: str) -> str | None:
                 url = m.group(1).replace("\\/", "/").strip()
                 if url.startswith("//"):
                     url = "https:" + url
-                if url.startswith("http"):
+                if url.startswith("http") and not youtube_id_bul(url):
                     return url
     except requests.RequestException as e:
         print(f"  ! {slug}: {e.__class__.__name__}")
     return None
+
+
+def akis_calisiyor(s: requests.Session, url: str) -> bool:
+    """Akış gerçekten açılıyor mu? m3u8 -> #EXTM3U ile başlamalı, mp4 -> 200/206."""
+    try:
+        with s.get(url, timeout=20, stream=True, headers={"Range": "bytes=0-1023"}) as r:
+            if r.status_code not in (200, 206):
+                return False
+            if ".m3u8" in url.lower():
+                bas = r.raw.read(64, decode_content=True)
+                return bas.lstrip().startswith(b"#EXTM3U")
+            return True
+    except requests.RequestException:
+        return False
 
 
 def topla(s: requests.Session, sayfa_sayisi: int = SAYFA_SAYISI) -> list[Bolum]:
@@ -394,13 +401,13 @@ def yaz(bolumler: list[Bolum]) -> None:
     with open(gecici, "w", encoding="utf-8", newline="\n") as f:
         f.write("#EXTM3U\n")
         for b in bolumler:
+            ad = b.ad.replace('"', "'")
             grup = f"{GRUP_ADI} | {b.dizi}" if GRUP_PER_DIZI else GRUP_ADI
             f.write(
-                f'#EXTINF:-1 tvg-id="{b.slug}" tvg-name="{b.ad}" '
-                f'tvg-logo="{b.logo}" group-title="{grup}", {b.ad}\n'
+                f'#EXTINF:-1 tvg-id="{b.slug}" tvg-name="{ad}" '
+                f'tvg-logo="{b.logo}" group-title="{grup}",{ad}\n'
             )
-            f.write("#EXTVLCOPT:http-referrer=https://tvdiziler.tv/\n")
-            f.write(f"{b.video}\n\n")
+            f.write(f"{b.video}\n")
     os.replace(gecici, PLAYLIST)
 
 
@@ -414,14 +421,13 @@ def main() -> int:
     adaylar = topla(s, args.sayfa)
     print(f"\n{len(adaylar)} benzersiz bölüm adayı bulundu, video linkleri çekiliyor...")
 
-    if args.limit:
-        adaylar = adaylar[: args.limit]
+    adaylar = adaylar[: (args.limit or MAX_BOLUM)]
 
     hazir: list[Bolum] = []
     hata = 0
     for i, b in enumerate(adaylar, 1):
         video = ham_video_bul(s, b.slug)
-        if video:
+        if video and akis_calisiyor(s, video):
             b.video = video
             hazir.append(b)
             print(f"  [{i}/{len(adaylar)}] OK   {b.ad}")
@@ -436,7 +442,7 @@ def main() -> int:
         print(
             f"HATA: sadece {len(hazir)} kayıt bulundu (eşik {MIN_KAYIT}). "
             "Site yapısı değişmiş veya istekler engellenmiş olabilir. "
-            "Mevcut m3u KORUNDU.",
+            f"Mevcut {PLAYLIST} KORUNDU.",
             file=sys.stderr,
         )
         return 1

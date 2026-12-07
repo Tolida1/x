@@ -1,41 +1,54 @@
-name: M3U Auto Split Update
+name: tvdiziler guncelle
 
 on:
   schedule:
-    - cron: "0 3 * * *"   # her gün 03:00 UTC
+    - cron: "*/30 * * * *"   # her 30 dakikada
   workflow_dispatch:
-
-concurrency:
-  group: m3u-split
-  cancel-in-progress: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: tvdiziler
+  cancel-in-progress: true
+
 jobs:
-  build:
+  scrape:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Repo çek
-        uses: actions/checkout@v4
-
-      - name: Python kur
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: "3.10"
+          fetch-depth: 0
 
-      - name: Paket yükle
-        run: pip install -r requirements.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      - name: M3U split çalıştır
-        run: python split.py
+      - name: Bagimliliklar
+        run: pip install requests beautifulsoup4
 
-      - name: Git commit + push
+      - name: Calistir
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tvdiziler_bot.py
+
+      - name: Degisiklik var mi?
+        id: diff
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-          git add 1.m3u 2.m3u
-          git commit -m "Auto update M3U split" || exit 0
-          git pull --rebase origin ${{ github.ref_name }}
+          if [ -n "$(git status --porcelain -- tvdiziler.m3u)" ]; then
+            echo "changed=true" >> $GITHUB_OUTPUT
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit ve push
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add tvdiziler.m3u
+          git rm -f --ignore-unmatch tvdiziler.m3u8
+          git commit -m "chore: tvdiziler m3u guncelle"
+          git pull --rebase
           git push

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+import codecs
+import json
 import logging
 import os
 import re
@@ -81,7 +83,7 @@ def al(url: str, referer: str | None = None, max_retries: int = 4,
 
 
 def decode_link(encoded):
-    """Kodlanmış bağlantıyı çözer."""
+    """Eski oynatıcıdaki kodlanmış bağlantıyı çözer (av('...'))."""
     key = "K9L"
     reversed_str = encoded[::-1]
     try:
@@ -178,7 +180,7 @@ def _ilk(kalip: str, metin: str) -> str | None:
 
 
 def ornek_logla(slug: str, url: str, durum: str, metin: str) -> None:
-    """İlk birkaç başarısız iframe için kısa teşhis özeti yazar."""
+    """İlk birkaç başarısız oynatıcı sayfası için kısa teşhis özeti yazar."""
     global _ornek_sayac
     with _kilit:
         if _ornek_sayac >= 3:
@@ -187,8 +189,60 @@ def ornek_logla(slug: str, url: str, durum: str, metin: str) -> None:
     ipuclari = [k for k in ("av(", "m3u8", ".mp4", '"file"', "eval(", "atob(", "jwplayer",
                             "Just a moment") if k in metin]
     ozet = re.sub(r"\s+", " ", metin[:250])
-    logging.warning(f"TEŞHİS {slug}: iframe={url} durum={durum} uzunluk={len(metin)} "
+    logging.warning(f"TEŞHİS {slug}: oynatıcı={url} durum={durum} uzunluk={len(metin)} "
                     f"ipuçları={ipuclari} başı={ozet!r}")
+
+
+def scx_coz(kodlu: str) -> str | None:
+    """scx içindeki kodlu adres: ROT13 -> base64."""
+    try:
+        r = codecs.decode(kodlu, "rot13")
+        r += "=" * (-len(r) % 4)
+        url = base64.b64decode(r).decode("utf-8", errors="ignore").strip()
+        return url if url.startswith("http") else None
+    except Exception:
+        return None
+
+
+def scx_oynaticilar(film_page: str) -> list[str]:
+    """Film sayfasındaki 'var scx = {...}' içinden oynatıcı adreslerini çıkarır."""
+    m = re.search(r"var\s+scx\s*=\s*(\{.*?\})\s*;", film_page, re.S)
+    if not m:
+        return []
+    try:
+        veri = json.loads(m.group(1))
+    except ValueError:
+        return []
+    adresler: list[str] = []
+    kaynaklar = sorted(
+        (v for v in veri.values() if isinstance(v, dict)),
+        key=lambda v: v.get("order", 99),
+    )
+    for k in kaynaklar:
+        sx = k.get("sx", {}) or {}
+        for anahtar in ("t", "p"):          # önce tek parça, sonra parçalar
+            for kodlu in sx.get(anahtar, []) or []:
+                url = scx_coz(str(kodlu))
+                if url and url not in adresler:
+                    adresler.append(url)
+    return adresler
+
+
+def api_oynatici(metin: str) -> str | None:
+    """player/api.php cevabı: JSON içindeki 'html' bir adres ya da tam <iframe ...> olabilir."""
+    html = ""
+    try:
+        html = str(json.loads(metin).get("html", ""))
+    except (ValueError, AttributeError):
+        m = re.search(r'"html"\s*:\s*"((?:[^"\\]|\\.)*)"', metin)
+        html = m.group(1) if m else ""
+    html = html.replace("\\/", "/").replace('\\"', '"').strip()
+    if not html:
+        return None
+    m = re.search(r"""src\s*=\s*["']([^"']+)["']""", html)
+    if m:
+        return m.group(1)
+    return html if html.startswith(("http", "//")) else None
 
 
 def video_bul(iframe_page: str) -> str | None:
@@ -201,6 +255,28 @@ def video_bul(iframe_page: str) -> str | None:
     duz = re.search(r"""["'](https?://[^"'<>\\\s]+?\.(?:m3u8|mp4)(?:\?[^"'<>\\\s]*)?)["']""",
                     iframe_page.replace("\\/", "/"))
     return duz.group(1) if duz else None
+
+
+def oynatici_dene(slug: str, aday: str):
+    """Bir oynatıcı adresini açıp video + altyazıları çıkarmayı dener."""
+    aday = aday.replace("\\/", "/").strip()
+    if aday.startswith("//"):
+        aday = "https:" + aday
+    url = urljoin(BASE + "/", aday)
+    ir = al(url, referer=BASE + "/", sessiz=True)
+    if ir is None:
+        return None, []
+    video = video_bul(ir.text)
+    if not video:
+        ornek_logla(slug, url, str(ir.status_code), ir.text)
+        return None, []
+    tracks = [
+        (urljoin(url, s), label)
+        for s, label in re.findall(
+            r'<track[^>]+src=[\'"]([^\'"]+)[\'"][^>]*label=[\'"]([^\'"]+)[\'"]', ir.text
+        )
+    ]
+    return video, tracks
 
 
 def get_video_and_subtitles(slug: str, meta: dict):
@@ -219,48 +295,35 @@ def get_video_and_subtitles(slug: str, meta: dict):
     vid = _ilk(r"vidid\s*=\s*['\"]([^'\"]+)['\"]", film_page)
     poster_url = _ilk(r"vidimg\s*=\s*['\"]([^'\"]+)['\"]", film_page) or poster_url
 
-    iframe_url = None
-    if vid:  # eski yol: player/api.php
+    video_url, tracks = None, []
+    denenen = 0
+
+    # 1) scx içindeki oynatıcılar
+    for aday in scx_oynaticilar(film_page):
+        denenen += 1
+        video_url, tracks = oynatici_dene(slug, aday)
+        if video_url:
+            break
+
+    # 2) eski/ek yol: player/api.php
+    if not video_url and vid:
         api_url = f"{BASE}/player/api.php?id={vid}&type=t&name=atom&get=video&format=json"
-        ar = al(api_url, referer=film_url)
-        if ar is not None:
-            hm = re.search(r'"html":"(.*?)"', ar.text.replace("\\", ""))
-            if hm:
-                iframe_url = hm.group(1)
-    if not iframe_url:  # yeni yol: sayfadaki iframe / rapidvid adresi
-        f = soup.find("iframe", src=True) or soup.find("iframe", attrs={"data-src": True})
-        if f:
-            iframe_url = f.get("src") or f.get("data-src")
-        if not iframe_url:
-            iframe_url = _ilk(r"""(https?:)?(//[^"'\s<>]*rapidvid[^"'\s<>]*)""", film_page)
-            m = re.search(r"""(?:https?:)?//[^"'\s<>]*rapidvid[^"'\s<>]*""", film_page)
-            iframe_url = m.group(0) if m else None
-    if not iframe_url:
-        neden("film sayfasında oynatıcı/iframe bulunamadı")
-        logging.warning(f"{slug}: oynatıcı bulunamadı.")
-        return None, [], poster_url, genre, tr_title, en_title
+        ar = al(api_url, referer=film_url, sessiz=True)
+        aday = api_oynatici(ar.text) if ar is not None else None
+        if aday:
+            denenen += 1
+            video_url, tracks = oynatici_dene(slug, aday)
 
-    iframe_url = iframe_url.replace("\\/", "/")
-    if iframe_url.startswith("//"):
-        iframe_url = "https:" + iframe_url
-    iframe_url = urljoin(BASE + "/", iframe_url)
-
-    ir = al(iframe_url, referer=BASE + "/")
-    if ir is None:
-        return None, [], poster_url, genre, tr_title, en_title
-    iframe_page = ir.text
-
-    video_url = video_bul(iframe_page)
+    # 3) son çare: sayfadaki iframe
     if not video_url:
-        neden("oynatıcı sayfasında video adresi yok")
-        ornek_logla(slug, iframe_url, str(ir.status_code), iframe_page)
+        f = soup.find("iframe", src=True) or soup.find("iframe", attrs={"data-src": True})
+        aday = (f.get("src") or f.get("data-src")) if f else None
+        if aday:
+            denenen += 1
+            video_url, tracks = oynatici_dene(slug, aday)
 
-    tracks = [
-        (urljoin(iframe_url, s), label)
-        for s, label in re.findall(
-            r'<track[^>]+src=[\'"]([^\'"]+)[\'"][^>]*label=[\'"]([^\'"]+)[\'"]', iframe_page
-        )
-    ]
+    if not video_url:
+        neden("oynatıcı adresi yok" if denenen == 0 else "oynatıcı sayfasından video çıkmadı")
     return video_url, tracks, poster_url, genre, tr_title, en_title
 
 

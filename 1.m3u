@@ -1,67 +1,79 @@
 #EXTM3U
-#EXTINF:-1 tvg-logo="https://nqg6bkpsnhen.merlincdn.net/resize/640x360/Programlar/Yeralti/Haberler/Yeralti-1767620078_image.jpg" group-title="DIZI | SON BÖLÜM",Yer Altı
-http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Yeralti.SON.mkv
-#EXTINF:-1 tvg-logo="https://www.storyajans.com/wp-content/uploads/2025/01/kapak_210034.jpg" group-title="DIZI | SON BÖLÜM",Annem Ankara
+#EXTINF:-1 tvg-logo="https://i.ibb.co/jktSpNQK/820x547-abinin-merakla-beklenen-afisi-yayinlandi-1788170665436.webp" group-title="DIZI SON BÖLÜM",A.B.İ.
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/A.B.I.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/dsvfrmwH/MV5-BNTY4-OWY2-MDMt-NDYz-Mi00-Zj-Az-LTkx-Zj-Qt-Zj-M1-Zj-Fj-N2-Vk-Yz-Bk-Xk-Ey-Xk-Fqc-Gc-V1.jpg" group-title="DIZI SON BÖLÜM",AILE SAADETI
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Aile.Saadeti.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/GDH314j/120822771-annem-ankara-6.jpg" group-title="DIZI SON BÖLÜM",Annem Ankara
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Annem.Ankara.SON.mkv
-#EXTINF:-1 tvg-logo="https://lh5.googleusercontent.com/proxy/3wma0CKKE_N-JU2R46TAqI9WHMSinlmXHeE7StJYZr77X9qSH7Y9IH5jCd0mrQeO6P84DKQayV6pgeg3UJDd5iZPfDzQIi8zBy5Cu9cS4_1_wKCGIA" group-title="DIZI | SON BÖLÜM",Arka Sokaklar
+#EXTINF:-1 tvg-logo="https://i.ibb.co/Y49n1PdR/82486a3a449a6527156f2c4cdb8a85ca33854dcac6f650e310dbef25f6bc3791.jpg" group-title="DIZI SON BÖLÜM",Arka Sokaklar
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Arka.Sokaklar.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Aşk Evlilik Boşanma
+#EXTINF:-1 tvg-logo="https://i.ibb.co/20skTC9Y/ask-evlilik-bosanma-afisi-yayinlandi-h44975-c925d.jpg" group-title="DIZI SON BÖLÜM",Aşk Evlilik Boşanma
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Ask.Evlilik.Bosanma.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Aşk Ve Gözyaşı
+#EXTINF:-1 tvg-logo="https://i.ibb.co/Mk6YTy2k/500x268-1756802266641.webp" group-title="DIZI SON BÖLÜM",Aşk Ve Gözyaşı
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Ask.Ve.Gozyasi.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Aynadaki Yabancı
+#EXTINF:-1 tvg-logo="https://i.ibb.co/xKcYSDFk/maxresdefault-3.jpg" group-title="DIZI SON BÖLÜM",Aşk ve Tah
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Ask.ve.Taht.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/8LY9mZJg/aynadaki-yabanci.jpg" group-title="DIZI SON BÖLÜM",Aynadaki Yabancı
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Aynadaki.Yabanci.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Bahar
+#EXTINF:-1 tvg-logo="https://i.ibb.co/VW8SWyyT/ayni-yagmur-altinda-dizisi-final-mi-yapiyor-neden-iste-ekranlara-veda-edecegi-tarih-1777572-20260316.webp" group-title="DIZI SON BÖLÜM",AYNI YAĞMUR ALTINDA
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Ayni.Yagmur.Altinda.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/FbbsJTqt/3663388-1920x1080.jpg" group-title="DIZI SON BÖLÜM",Bahar
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Bahar.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Başka Bir Gün
+#EXTINF:-1 tvg-logo="https://i.ibb.co/GfzxyCtL/maxresdefault.jpg" group-title="DIZI SON BÖLÜM",Başka Bir Gün
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Baska.Bir.Gun.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Ben Leman
+#EXTINF:-1 tvg-logo="https://i.ibb.co/7x9TpjXZ/ben-leman.jpg" group-title="DIZI SON BÖLÜM",Ben Leman
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Ben.Leman.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Ben Onun Annesiyim
+#EXTINF:-1 tvg-logo="https://i.ibb.co/qLDwGqwM/ben-onun-annesiyim.jpg" group-title="DIZI SON BÖLÜM",Ben Onun Annesiyim
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Ben.Onun.Annesiyim.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Bereketli Topraklar
+#EXTINF:-1 tvg-logo="https://i.ibb.co/g5qfrsL/bereketli-topraklar-dizisi-nerede-cekiliyor-show-tv-bereketli-topraklar-cekim-yerleri-1.webp" group-title="DIZI SON BÖLÜM",Bereketli Topraklar
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Bereketli.Topraklar.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Bir Gece Masalı
+#EXTINF:-1 tvg-logo="https://i.ibb.co/wF5t9ZWx/500x268-1725545469456.webp" group-title="DIZI SON BÖLÜM",Bir Gece Masalı
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Bir.Gece.Masali.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Bir Zamanlar Istanbul
+#EXTINF:-1 tvg-logo="https://i.ibb.co/4xW4JLs/bir-zamanlar-istanbul.jpg" group-title="DIZI SON BÖLÜM",Bir Zamanlar Istanbul
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Bir.Zamanlar.Istanbul.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Can Borcu
+#EXTINF:-1 tvg-logo="https://i.ibb.co/0pXVvCKp/500x268-1733939188009.webp" group-title="DIZI SON BÖLÜM",Can Borcu
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Can.Borcu.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Çarpıntı
+#EXTINF:-1 tvg-logo="https://i.ibb.co/zW624nqL/68b5d281eb0596da0a97f81f.jpg" group-title="DIZI SON BÖLÜM",Çarpıntı
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Carpinti.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Cennetin Çocukları
+#EXTINF:-1 tvg-logo="https://i.ibb.co/xSV0QpZ6/68ca959d79185-cennetin-cocuklari-dizisi-ne-anlatiyor.jpg" group-title="DIZI SON BÖLÜM",Cennetin Çocukları
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Cennetin.Cocuklari.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Çift Kişilik Oda
+#EXTINF:-1 tvg-logo="https://i.ibb.co/MyWTgYT4/compose.webp" group-title="DIZI SON BÖLÜM",Çift Kişilik Oda
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Cift.Kisilik.Oda.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Çok Güzel Hareketler
+#EXTINF:-1 tvg-logo="https://i.ibb.co/4nwbWws2/images-55.jpg" group-title="DIZI SON BÖLÜM",Çirkin
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Cirkin.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/XrCdbYmk/8624-cok-guzel-hareketler-2-oyunculari-erkek-ve-kadin-2019-2025.webp" group-title="DIZI SON BÖLÜM",Çok Güzel Hareketler
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Cok.Guzel.Hareketler.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Çok Güzel Hareketler
-http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Cok.Guzel.Hareketler.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Deha
+#EXTINF:-1 tvg-logo="https://i.ibb.co/84P4WGVV/images-54.jpg" group-title="DIZI SON BÖLÜM",Daha 17
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Daha.17.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/bRPV3mCb/deha.jpg" group-title="DIZI SON BÖLÜM",Deha
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Deha.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Esref Rüya
+#EXTINF:-1 tvg-logo="https://i.ibb.co/8g6KnRPL/esref-ruya-son-bolum-izle-dizi-muzikleri-696x403-1.webp" group-title="DIZI SON BÖLÜM",Esref Rüya
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Esref.Ruya.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Gizli Bahçe
+#EXTINF:-1 tvg-logo="https://i.ibb.co/kgHhjZ47/Evlilik-Guzeldir-Dizi-ncelemesi-768x384.jpg" group-title="DIZI SON BÖLÜM",Evlilik Güzeldir
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Evlilik.Guzeldir.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/1f0JH4SF/gizli-bahce-bu-aksam-var-mi-25-ekim-gizli-bahce-17971383-1108-amp.jpg" group-title="DIZI SON BÖLÜM",Gizli Bahçe
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Gizli.Bahce.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Gönül Dağı
+#EXTINF:-1 tvg-logo="https://i.ibb.co/9974yZrT/a9kn1-Nuk4la-DTYG1i-WTf-Cr-EQf-YKr-RFm.jpg" group-title="DIZI SON BÖLÜM",Gönül Dağı
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Gonul.Dagi.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Gözleri Karadeniz
+#EXTINF:-1 tvg-logo="https://i.ibb.co/JjfVw6y1/500x268-1756380793531.webp" group-title="DIZI SON BÖLÜM",Gözleri Karadeniz
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Gozleri.KaraDeniz.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Güldür Güldür
+#EXTINF:-1 tvg-logo="https://i.ibb.co/prsYGTvR/guldur-guldur-show-13-sezon-afisi-yayinlandi-h47348-46fd5.jpg" group-title="DIZI SON BÖLÜM",Güldür Güldür
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Guldur.Guldur.Show.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Güller Ve Günahlar
+#EXTINF:-1 tvg-logo="https://i.ibb.co/pBhbY0cL/68c549281b496d164c68b067.jpg" group-title="DIZI SON BÖLÜM",Güller Ve Günahlar
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Guller.ve.Gunahlar.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Güzel Aşklar Diyarı
+#EXTINF:-1 tvg-logo="https://i.ibb.co/FbJH4Fnt/500x268-1788528530883.webp" group-title="DIZI SON BÖLÜM",Güneşin Doğduğu Yer
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Gunesin.Dogdugu.Yer.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/vCHDtf7f/guzel-asklar-diyari-dizisi-eylul-ayinda-kanal-dde-basliyor.jpg" group-title="DIZI SON BÖLÜM",Güzel Aşklar Diyarı
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Guzel.Asklar.Diyari.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Halef
+#EXTINF:-1 tvg-logo="https://i.ibb.co/chjjyGHS/N93c-halef-dizisi-nerede-cekiliyor-konusu-ne-oyunculari-kimler.webp" group-title="DIZI SON BÖLÜM",Halef
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Halef.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Holding
+#EXTINF:-1 tvg-logo="https://i.ibb.co/zpxy7cX/haysiyet-konusu-oyunculari-haysiyet-nerede-cekiliyor-1788889442.webp" group-title="DIZI SON BÖLÜM",Haysiyet
+http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Haysiyet.SON.mkv
+#EXTINF:-1 tvg-logo="https://i.ibb.co/n8RMR9js/500x268-1733211308834.webp" group-title="DIZI SON BÖLÜM",Holding
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Holding.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Hudutsuz Sevda
+#EXTINF:-1 tvg-logo="https://i.ibb.co/21r7cvqT/compose-1.webp" group-title="DIZI SON BÖLÜM",Hudutsuz Sevda
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Hudutsuz.Sevda.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Inci Taneleri
+#EXTINF:-1 tvg-logo="https://i.ibb.co/QFJDXTyF/MV5-BZDhk-Nj-0-Zjgt-Zj-M0-OS00-NTM0-LTg1-MGYt-Nz-A0-NWE4-Yz-A5-Nz-Zl-Xk-Ey-Xk-Fqc-Gc-V1.jpg" group-title="DIZI SON BÖLÜM",Inci Taneleri
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Inci.Taneleri.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Kalpazan
+#EXTINF:-1 tvg-logo="https://i.ibb.co/qVLGRHV/kalpazan.jpg" group-title="DIZI SON BÖLÜM",Kalpazan
 http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Kalpazan.SON.mkv
-#EXTINF:-1 group-title="DIZI | SON BÖLÜM",Kara Ağaç Destanı
-http://45.159.95.10:8880/STORE/DIZI.SON.BOLUMLER/Kara.Agac.Destani.SON.mkv

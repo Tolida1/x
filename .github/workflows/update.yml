@@ -31,7 +31,7 @@ jobs:
       - name: Calistir
         env:
           PYTHONIOENCODING: utf-8
-        run: python tvdiziler_bot.py
+        run: python split.py
 
       - name: Degisiklik var mi?
         id: diff

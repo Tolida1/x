@@ -25,6 +25,19 @@ BASE = "https://www.fullhdfilmizlesene.now"
 OUTPUT_FILE = "yelon.m3u"
 MIN_KAYIT = 10  # bundan az kayıt çıkarsa eski dosya korunur
 
+# Liste sayfası adres adayları ({n} = sayfa numarası). İlk çalışan seçilir.
+LISTE_SABLONLARI = [
+    "/yeni-filmler/{n}/",
+    "/yeni-filmler/page/{n}/",
+    "/yeni-filmler/sayfa/{n}/",
+    "/yeni-filmler/?page={n}",
+    "/filmler/page/{n}/",
+    "/film/page/{n}/",
+    "/page/{n}/",
+    "/?page={n}",
+]
+AKTIF_SABLON: str | None = None
+
 headers = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -52,8 +65,9 @@ def oturum() -> requests.Session:
     return _yerel.s
 
 
-def al(url: str, referer: str | None = None, max_retries: int = 4) -> requests.Response | None:
-    """GET + yeniden deneme. Engel/hata nedeni loga ve özet sayaçlarına yazılır."""
+def al(url: str, referer: str | None = None, max_retries: int = 4,
+       sessiz: bool = False) -> requests.Response | None:
+    """GET + yeniden deneme. 404'te tekrar denemez."""
     h = {"Referer": referer} if referer else {}
     son = "bilinmiyor"
     for n in range(max_retries):
@@ -66,9 +80,12 @@ def al(url: str, referer: str | None = None, max_retries: int = 4) -> requests.R
             if r.status_code == 200 and not cloudflare:
                 return r
             son = f"HTTP {r.status_code}" + (" (Cloudflare doğrulaması)" if cloudflare else "")
+            if r.status_code == 404 and not cloudflare:
+                break  # yok, tekrar denemenin anlamı yok
         sleep(1.5 * (n + 1))
     neden(son)
-    logging.warning(f"{url} alınamadı: {son}")
+    if not sessiz:
+        logging.warning(f"{url} alınamadı: {son}")
     return None
 
 
@@ -95,19 +112,38 @@ def decode_link(encoded):
         return None
 
 
-def get_film_slugs_from_page(page_num):
-    """Belirtilen sayfadan film slug'larını toplar (sıra korunur)."""
-    r = al(f"{BASE}/yeni-filmler/{page_num}")
-    if r is None:
-        return []
-    soup = BeautifulSoup(r.text, "html.parser")
+def _slug_topla(html: str) -> list[str]:
+    soup = BeautifulSoup(html, "html.parser")
     slugs: dict[str, None] = {}
     for link in soup.find_all("a", href=True):
-        match = re.search(r"/film/([^/?#]+)", link["href"])
-        if match:
-            slugs[match.group(1)] = None
-    logging.info(f"Sayfa {page_num}: {len(slugs)} slug bulundu.")
+        m = re.search(r"/film/([^/?#]+)", link["href"])
+        if m:
+            slugs[m.group(1)] = None
     return list(slugs)
+
+
+def liste_sablonu_bul(manuel: str | None = None) -> str | None:
+    """Çalışan liste adresi biçimini bulur (2. sayfayı dener)."""
+    adaylar = [manuel] if manuel else LISTE_SABLONLARI
+    for sablon in adaylar:
+        r = al(BASE + sablon.format(n=2), sessiz=True)
+        if r is not None and _slug_topla(r.text):
+            logging.info(f"Liste adresi bulundu: {sablon}")
+            return sablon
+        logging.info(f"Liste adresi çalışmadı: {sablon}")
+    return None
+
+
+def get_film_slugs_from_page(page_num):
+    """Belirtilen sayfadan film slug'larını toplar (sıra korunur)."""
+    r = al(BASE + AKTIF_SABLON.format(n=page_num), sessiz=True)
+    if r is None and page_num == 1:
+        r = al(BASE + "/", sessiz=True)  # 1. sayfa ana sayfa olabilir
+    if r is None:
+        return []
+    slugs = _slug_topla(r.text)
+    logging.info(f"Sayfa {page_num}: {len(slugs)} slug bulundu.")
+    return slugs
 
 
 def _ilk(kalip: str, metin: str) -> str | None:
@@ -117,7 +153,7 @@ def _ilk(kalip: str, metin: str) -> str | None:
 
 def get_video_and_subtitles(slug):
     """Film slug'ından video, altyazı, poster, tür ve başlık bilgilerini çeker."""
-    film_url = f"{BASE}/film/{slug}"
+    film_url = f"{BASE}/film/{slug}/"
     tr_title = slug.replace("-", " ").title()
     en_title = None
     genre = "Bilinmeyen Tür"
@@ -146,8 +182,10 @@ def get_video_and_subtitles(slug):
     poster_url = _ilk(r"vidimg\s*=\s*['\"]([^'\"]+)['\"]", film_page)
     if not vid:
         neden("vidid yok (sayfa yapısı değişmiş olabilir)")
-        logging.warning(f"{slug}: vidid bulunamadı (sayfa başlığı: "
-                        f"{soup.title.text.strip()[:60] if soup.title else '-'}).")
+        logging.warning(
+            f"{slug}: vidid bulunamadı (sayfa başlığı: "
+            f"{soup.title.text.strip()[:60] if soup.title else '-'})."
+        )
         return None, [], poster_url, genre, tr_title, en_title
 
     api_url = f"{BASE}/player/api.php?id={vid}&type=t&name=atom&get=video&format=json"
@@ -217,7 +255,17 @@ def process_slug(slug: str) -> str | None:
         return None
 
 
-def build_m3u(pages=5, output_file=OUTPUT_FILE, max_workers=3) -> int:
+def build_m3u(pages=5, output_file=OUTPUT_FILE, max_workers=3, liste=None) -> int:
+    global AKTIF_SABLON
+    AKTIF_SABLON = liste_sablonu_bul(liste)
+    if not AKTIF_SABLON:
+        logging.error(
+            "Çalışan liste sayfası adresi bulunamadı. Sitede 2. sayfaya geçip "
+            "adres çubuğundaki adresi --liste ile verin. "
+            f"Mevcut {output_file} KORUNDU."
+        )
+        return 1
+
     with ThreadPoolExecutor(max_workers=3) as page_executor:
         page_results = list(page_executor.map(get_film_slugs_from_page, range(1, pages + 1)))
 
@@ -258,5 +306,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--pages", type=int, default=100, help="kaç sayfa taransın")
     ap.add_argument("--workers", type=int, default=3, help="paralel iş sayısı")
+    ap.add_argument("--liste", default=None,
+                    help='liste sayfası biçimi, örn: "/yeni-filmler/page/{n}/"')
     a = ap.parse_args()
-    sys.exit(build_m3u(pages=a.pages, max_workers=a.workers))
+    sys.exit(build_m3u(pages=a.pages, max_workers=a.workers, liste=a.liste))

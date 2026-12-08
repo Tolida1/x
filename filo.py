@@ -373,6 +373,9 @@ def build_entry(slug, video_url, subtitles, poster_url, genre, tr_title, en_titl
     sorted_subs = sorted(subtitles, key=lambda x: ("Türkçe" not in x[1], x[1]))
     for sub_url, _label in sorted_subs:
         satir += f"#EXTVLCOPT:sub-file={sub_url}\n"
+    # Uygulama HLS'i adreste ".m3u8" geçince tanıyor; #parça HTTP'ye gitmez.
+    if ".m3u8" not in video_url.lower():
+        video_url += "#.m3u8"
     return satir + video_url + "\n"
 
 

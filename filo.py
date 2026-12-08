@@ -25,7 +25,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 
 BASE = "https://www.fullhdfilmizlesene.now"
 OUTPUT_FILE = "yelon.m3u"
-MIN_KAYIT = 10  # tam taramada bundan az kayıt çıkarsa eski dosya korunur
+MIN_KAYIT = 10  # bundan az kayıt çıkarsa eski dosya korunur
 
 # Tüm filmleri içeren tek liste (48 kaynağın birleşimiyle aynı sayıda film verdi)
 TAM_KAYNAK = "/filmizle/imdb-puani-yuksek-filmler"
@@ -73,8 +73,9 @@ def oturum() -> requests.Session:
 
 
 def al(url: str, referer: str | None = None, max_retries: int = 4,
-       sessiz: bool = False, ekstra: dict | None = None) -> requests.Response | None:
-    """GET + yeniden deneme. 404'te tekrar denemez."""
+       sessiz: bool = False, ekstra: dict | None = None,
+       yeniden_404: bool = False) -> requests.Response | None:
+    """GET + yeniden deneme. 404'te tekrar denemez (yeniden_404=True ise dener)."""
     h = {"Referer": referer} if referer else {}
     if ekstra:
         h.update(ekstra)
@@ -89,7 +90,7 @@ def al(url: str, referer: str | None = None, max_retries: int = 4,
             if r.status_code == 200 and not cloudflare:
                 return r
             son = f"HTTP {r.status_code}" + (" (Cloudflare doğrulaması)" if cloudflare else "")
-            if r.status_code == 404 and not cloudflare:
+            if r.status_code == 404 and not cloudflare and not yeniden_404:
                 break
         sleep(1.5 * (n + 1))
     neden(son)
@@ -182,7 +183,7 @@ def son_sayfa_bul(html: str) -> int:
 
 
 def kaynak_tara(yol: str, max_sayfa: int) -> list[dict]:
-    r = al(sayfa_url(yol, 1), sessiz=True)
+    r = al(sayfa_url(yol, 1), sessiz=True, yeniden_404=True)
     if r is None:
         logging.warning(f"{yol}: ilk sayfa alınamadı")
         return []
@@ -192,7 +193,7 @@ def kaynak_tara(yol: str, max_sayfa: int) -> list[dict]:
         son = min(son, max_sayfa)
 
     def sayfa_cek(n: int) -> list[dict]:
-        rr = al(sayfa_url(yol, n), sessiz=True)
+        rr = al(sayfa_url(yol, n), sessiz=True, yeniden_404=True)
         return liste_oku(rr.text) if rr is not None else []
 
     sonuc = list(ilk)
@@ -410,12 +411,19 @@ def build_m3u(max_sayfa=0, limit=0, output_file=OUTPUT_FILE, max_workers=6,
         for meta in kaynak_tara(yol, max_sayfa):
             filmler.setdefault(meta["slug"], meta)
 
-    # Tam liste beklenenden küçükse (site değişmiş olabilir) tüm kaynaklara geç
-    if not hepsi and not kullanici_kaynagi and not max_sayfa and len(filmler) < 1000:
-        logging.warning("Tam liste beklenenden küçük, tüm kaynaklar taranıyor...")
-        for yol in kaynak_kesfet():
+    # Tam liste alınamadı ya da beklenenden küçükse (site değişmiş olabilir) yedeklere geç
+    if not hepsi and not kullanici_kaynagi and (
+        not filmler or (not max_sayfa and len(filmler) < 1000)
+    ):
+        logging.warning("Tam liste alınamadı/küçük, yedek kaynaklar taranıyor...")
+        yedekler = list(dict.fromkeys(YEDEK_KAYNAKLAR + kaynak_kesfet()))
+        for yol in yedekler:
+            if yol in kaynaklar:
+                continue
             for meta in kaynak_tara(yol, max_sayfa):
                 filmler.setdefault(meta["slug"], meta)
+            if max_sayfa and filmler:   # deneme modunda ilk çalışan kaynak yeter
+                break
 
     liste = list(filmler.values())
     logging.info(f"Toplam {len(liste)} benzersiz film bulundu.")

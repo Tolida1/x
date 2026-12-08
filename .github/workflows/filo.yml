@@ -35,7 +35,7 @@ jobs:
       - name: Calistir
         env:
           PYTHONIOENCODING: utf-8
-        run: python filo.py --pages ${{ github.event.inputs.sayfa || 0 }}
+        run: python filo.py --pages ${{ github.event.inputs.sayfa || 0 }} --sure 320
 
       - name: Degisiklik var mi?
         id: diff

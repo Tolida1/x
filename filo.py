@@ -25,7 +25,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 
 BASE = "https://www.fullhdfilmizlesene.now"
 OUTPUT_FILE = "yelon.m3u"
-MIN_KAYIT = 10  # bundan az kayıt çıkarsa eski dosya korunur
+MIN_KAYIT = 10  # tam taramada bundan az kayıt çıkarsa eski dosya korunur
 
 # Tüm filmleri içeren tek liste (48 kaynağın birleşimiyle aynı sayıda film verdi)
 TAM_KAYNAK = "/filmizle/imdb-puani-yuksek-filmler"
@@ -437,7 +437,8 @@ def build_m3u(max_sayfa=0, limit=0, output_file=OUTPUT_FILE, max_workers=6,
         for n, c in nedenler.most_common():
             logging.info(f"  {c:6d} x {n}")
 
-    if len(girisler) < MIN_KAYIT and not limit:
+    # Eşik yalnızca tam taramada geçerli (--pages / --limit denemelerinde uygulanmaz)
+    if len(girisler) < MIN_KAYIT and not limit and not max_sayfa:
         logging.error(
             f"Sadece {len(girisler)} kayıt bulundu (eşik {MIN_KAYIT}). "
             f"Mevcut {output_file} KORUNDU."

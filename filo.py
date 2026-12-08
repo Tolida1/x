@@ -14,7 +14,7 @@ import sys
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from time import sleep
+from time import monotonic, sleep
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -56,6 +56,7 @@ _yerel = threading.local()
 nedenler: Counter = Counter()
 _kilit = threading.Lock()
 _islenen = 0
+BITIS = None  # --sure ile ayarlanır (monotonic zaman damgası)
 
 
 def neden(metin: str) -> None:
@@ -383,6 +384,9 @@ def build_entry(slug, video_url, subtitles, poster_url, genre, tr_title, en_titl
 def process_film(meta: dict) -> tuple[str, str] | None:
     """(kategori, M3U girişi) döndürür; açık adres yoksa None."""
     global _islenen
+    if BITIS and monotonic() > BITIS:
+        neden("süre doldu, işlenmedi")
+        return None
     slug = meta["slug"]
     sonuc = None
     try:
@@ -445,7 +449,6 @@ def build_m3u(max_sayfa=0, limit=0, output_file=OUTPUT_FILE, max_workers=6,
         for n, c in nedenler.most_common():
             logging.info(f"  {c:6d} x {n}")
 
-    # Eşik yalnızca tam taramada geçerli (--pages / --limit denemelerinde uygulanmaz)
     if len(girisler) < MIN_KAYIT and not limit and not max_sayfa:
         logging.error(
             f"Sadece {len(girisler)} kayıt bulundu (eşik {MIN_KAYIT}). "
@@ -473,6 +476,10 @@ if __name__ == "__main__":
     ap.add_argument("--hepsi", action="store_true", help="48 kaynağın hepsini tara (yavaş)")
     ap.add_argument("--kaynak", action="append",
                     help='liste adresi, tekrarlanabilir. Örn: --kaynak /filmizle/korku-filmleri')
+    ap.add_argument("--sure", type=int, default=0,
+                    help="dakika; dolunca kalan filmler atlanır, eldekiler yazılır")
     a = ap.parse_args()
+    if a.sure:
+        BITIS = monotonic() + a.sure * 60
     sys.exit(build_m3u(max_sayfa=a.pages, limit=a.limit, max_workers=a.workers,
                        kaynaklar=a.kaynak, hepsi=a.hepsi))

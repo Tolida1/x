@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "17 0 * * 1"   # haftada 1: pazartesi TR saatiyle 03:17
   workflow_dispatch:
+    inputs:
+      sayfa:
+        description: "Kaynak basina sayfa (0 = hepsi, 1 = hizli deneme)"
+        default: "1"
 
 permissions:
   contents: write
@@ -15,7 +19,7 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +35,7 @@ jobs:
       - name: Calistir
         env:
           PYTHONIOENCODING: utf-8
-        run: python filo.py
+        run: python filo.py --pages ${{ github.event.inputs.sayfa || 0 }}
 
       - name: Degisiklik var mi?
         id: diff

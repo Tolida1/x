@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       sayfa:
-        description: "Kaynak basina sayfa (0 = hepsi, 1 = hizli deneme)"
-        default: "1"
+        description: "Kaynak basina sayfa (0 = hepsi/TAM TARAMA, 1 = hizli deneme)"
+        default: "0"
 
 permissions:
   contents: write
